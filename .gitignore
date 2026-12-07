@@ -1,0 +1,24 @@
+# Byte-compiled / bytecode
+__pycache__/
+*.py[cod]
+
+# Environments & secrets
+.env
+.venv
+env/
+venv/
+
+# Distribution & build
+build/
+dist/
+*.egg-info/
+
+# Testing & type checking
+.pytest_cache/
+.mypy_cache/
+.coverage
+
+# IDEs & OS
+.vscode/
+.idea/
+.DS_Store

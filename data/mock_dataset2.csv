@@ -1,0 +1,11 @@
+id,question,context,reference_answer
+val_001,What is the capital of Japan?,Tokyo is the capital city of Japan.,Tokyo
+val_002,Which planet is closest to the Sun?,Mercury is the closest planet to the Sun.,Mercury
+val_003,What do bees produce?,Bees produce honey from flower nectar.,Honey
+val_004,,The Amazon rainforest is in South America.,South America
+val_005,Where is the Great Wall located?,   ,China
+val_006,What is the chemical symbol for water?,Water is made of hydrogen and oxygen. Its chemical formula is H2O.,   
+val_007,How many sides does a triangle have?,A triangle is a polygon with three sides.,Three
+val_007,What is the largest mammal?,The blue whale is the largest known animal and the largest mammal.,Blue whale
+,Which star is at the center of our solar system?,The Sun is the star at the center of the solar system.,The Sun
+val_010,   ,Mount Everest is Earth's highest mountain above sea level.,Mount Everest
