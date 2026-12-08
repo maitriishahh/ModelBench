@@ -2,32 +2,36 @@ import pandas as pd
 from dotenv import load_dotenv
 from openai import OpenAI
 import os
+import json
+from jsonschema import validate, ValidationError
 
 load_dotenv()
 
-# def agent(question: str, context:str) -> str:
-#     prompt = "You are a question-answering assistant. Answer the question using only the information provided in the context in complete sentence and do not say based on provided context."
-#     client = OpenAI(
-#         api_key=os.getenv("GEMINI_API_KEY"),
-#         base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-#     )
-#     messages = [
-#         {"role": "system", "content": prompt},
-#     ]
-#
-#     user_input = f"\nContext:{context}\nQuestion:{question}"
-#     #print("user_input:",user_input)
-#     print("\n",question)
-#     messages.append({"role": "user", "content": user_input})
-#
-#     response = client.chat.completions.create(
-#         model=os.getenv("GEMINI_MODEL"),
-#         messages=messages,
-#     )
-#     return response.choices[0].message.content
+def agent(question: str, context:str) -> str:
+    prompt = "You are a question-answering assistant. Answer the question using only the information provided in the context in complete sentence and do not say based on provided context."
+    client = OpenAI(
+        api_key=os.getenv("GEMINI_API_KEY"),
+        base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+    )
+    messages = [
+        {"role": "system", "content": prompt},
+    ]
+
+    user_input = f"\nContext:{context}\nQuestion:{question}"
+    #print("user_input:",user_input)
+    print("\n",question)
+    messages.append({"role": "user", "content": user_input})
+
+    response = client.chat.completions.create(
+        model=os.getenv("GEMINI_MODEL"),
+        messages=messages,
+    )
+    return response.choices[0].message.content
 
 def main():
     print("Hello from modelbench!\n")
+
+    #for csv
     pd.set_option("display.max_rows", None)
     df = pd.read_csv("data/mock_dataset2.csv")
     print(df)
@@ -72,8 +76,50 @@ def main():
     for i in quest:
         print(i)
 
-    # question = agent(quest["question"], quest["context"])
-    # return print("gemini response:",question)
+    #for json
+    with open("data/squad-dataset.json","r",encoding="utf8") as f:
+        data = json.load(f)
+
+    if not isinstance(data, dict):
+        print("Invalid JSON structure.")
+        return
+
+    if "data" not in data:
+        print("Missing 'data' key.")
+        return
+
+    if not isinstance(data["data"], list) or not data["data"]:
+        print("Empty or invalid dataset.")
+        return
+
+    article = data["data"][0]
+    paragraph = article["paragraphs"][0]
+    context = paragraph["context"]
+    question_data = paragraph["qas"][0]
+    question = question_data["question"]
+    reference_answers = question_data["answers"]
+
+    extracted_data = []
+    for article in data["data"]:
+        for paragraph in article["paragraphs"]:
+            context = paragraph["context"]
+
+            for qas in paragraph["qas"]:
+                new = {
+                    "id": qas["id"],
+                    "question": qas["question"],
+                    "context": context,
+                    "reference_answers": [
+                        answer["text"] for answer in qas["answers"]
+                    ]
+                }
+                extracted_data.append(new)
+    print("total extracted questions:", len(extracted_data))
+    print("extracted data:",extracted_data[0])
+
+
+    # q = agent(quest["question"], quest["context"])
+    # return print("gemini response:",q)
 
 if __name__ == "__main__":
     main()
