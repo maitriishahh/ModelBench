@@ -22,3 +22,10 @@ dist/
 .vscode/
 .idea/
 .DS_Store
+
+# Local notes, not part of the repo
+handoff.md
+ModelBench_MVP_Project_Specification.md
+ModelBench_v2.md
+README.md
+session-*.md
