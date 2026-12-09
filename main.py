@@ -1,126 +1,61 @@
-import pandas as pd
-from dotenv import load_dotenv
-from openai import OpenAI
-import os
-import json
-from jsonschema import validate, ValidationError
-
-load_dotenv()
-
-def agent(question: str, context:str) -> str:
-    prompt = "You are a question-answering assistant. Answer the question using only the information provided in the context in complete sentence and do not say based on provided context."
-    client = OpenAI(
-        api_key=os.getenv("GEMINI_API_KEY"),
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-    )
-    messages = [
-        {"role": "system", "content": prompt},
-    ]
-
-    user_input = f"\nContext:{context}\nQuestion:{question}"
-    #print("user_input:",user_input)
-    print("\n",question)
-    messages.append({"role": "user", "content": user_input})
-
-    response = client.chat.completions.create(
-        model=os.getenv("GEMINI_MODEL"),
-        messages=messages,
-    )
-    return response.choices[0].message.content
+from csv_loader import ingest_csv
+from json_loader import ingest_json
+from agent import agent
+from evaluation import exact_match, token_f1, normalize_text
+import random
 
 def main():
     print("Hello from modelbench!\n")
 
-    #for csv
-    pd.set_option("display.max_rows", None)
-    df = pd.read_csv("data/mock_dataset2.csv")
-    print(df)
+    valid_records = ingest_json()
 
-    #data validation
-    required_cols = ["question", "context", "reference_answer"]
-    missing_cols = [
-        col for col in required_cols
-        if col not in df.columns
-    ]
-
-    if missing_cols:
-        print("Missing columns:",missing_cols)
+    if not valid_records:
+        print("No valid records found.")
         return
 
-    if df.empty:
-        print("Empty dataset. Upload a dataset.")
-        return
+    sample_records = random.sample(valid_records, min(2, len(valid_records)))
 
-    null_values = df[required_cols].isna().any(axis=1)
-    empty_values = (df[required_cols].astype("string").apply(lambda col: col.str.strip().eq("")).any(axis=1))
+    results = []
+    for record in sample_records:
+        response = agent(record["question"], record["context"])
 
-    invalid_mask = null_values | empty_values
-    invalid_rows = df[invalid_mask]
-    valid_rows = df[~invalid_mask]
+        result = {
+            "id": record["id"],
+            "question": record["question"],
+            "reference_answers": record["reference_answers"],
+            "prediction": response["prediction"],
+            "latency": response["latency"],
+            "input_tokens": response["input_tokens"],
+            "output_tokens": response["output_tokens"],
+        }
 
-    print("\nTotal records:", len(df))
-    print("Valid records:", len(valid_rows))
-    print("Invalid records:", len(invalid_rows))
+        result["exact_match"] = exact_match(result["prediction"], result["reference_answers"])
 
-    if not invalid_rows.empty:
-        print("\nRows containing validation errors:")
-        print(invalid_rows)
+        result["token_f1"] = token_f1(result["prediction"], result["reference_answers"])
 
-    if valid_rows.empty:
-        print("\nNo valid records available for evaluation.")
-        return
+        results.append(result)
+        print("\nModelBench Evaluation Results")
+        print("-----------------------------")
 
-    print("\nDataset validation completed.")
-
-    quest = valid_rows[["question","context","reference_answer"]].sample(n=1).iloc[0]
-    for i in quest:
-        print(i)
-
-    #for json
-    with open("data/squad-dataset.json","r",encoding="utf8") as f:
-        data = json.load(f)
-
-    if not isinstance(data, dict):
-        print("Invalid JSON structure.")
-        return
-
-    if "data" not in data:
-        print("Missing 'data' key.")
-        return
-
-    if not isinstance(data["data"], list) or not data["data"]:
-        print("Empty or invalid dataset.")
-        return
-
-    article = data["data"][0]
-    paragraph = article["paragraphs"][0]
-    context = paragraph["context"]
-    question_data = paragraph["qas"][0]
-    question = question_data["question"]
-    reference_answers = question_data["answers"]
-
-    extracted_data = []
-    for article in data["data"]:
-        for paragraph in article["paragraphs"]:
-            context = paragraph["context"]
-
-            for qas in paragraph["qas"]:
-                new = {
-                    "id": qas["id"],
-                    "question": qas["question"],
-                    "context": context,
-                    "reference_answers": [
-                        answer["text"] for answer in qas["answers"]
-                    ]
-                }
-                extracted_data.append(new)
-    print("total extracted questions:", len(extracted_data))
-    print("extracted data:",extracted_data[0])
-
-
-    # q = agent(quest["question"], quest["context"])
-    # return print("gemini response:",q)
+    for result in results:
+        print("\nQuestion ID:", result["id"])
+        print("Question:", result["question"])
+        print("Reference Answers:", result["reference_answers"])
+        print("Predicted Answer:", result["prediction"])
+        print("Exact Match:", result["exact_match"])
+        print("Token F1:", round(result["token_f1"], 4))
+        print("Latency:", round(result["latency"], 4), "seconds")
+        print("Input tokens:", result["input_tokens"] if result["input_tokens"] is not None else "0.0")
+        print("Output tokens:", result["output_tokens"] if result["output_tokens"] is not None else "0.0")
 
 if __name__ == "__main__":
+    print("\nEvaluation Function Test")
+
+    prediction = "Denver scored with a 33-yard field goal."
+    references = ["field goal", "field goal"]
+
+    print("Normalized prediction:", normalize_text(prediction))
+    print("Exact Match:", exact_match(prediction, references))
+    print("Token F1:", token_f1(prediction, references))
     main()
 
