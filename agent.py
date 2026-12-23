@@ -5,8 +5,14 @@ import time
 
 load_dotenv()
 
-def agent(question: str, context:str) -> dict:
-    prompt = (
+def agent(question: str, context:str, prompt:str, model:str) -> dict:
+    prompt_a = (
+        "You are a question-answering assistant. "
+        "Answer the question using only the information in the provided context. "
+        "Explain your answer in a complete sentence. "
+    )
+
+    prompt_b = (
         "You are a question-answering assistant. "
         "Answer the question using only the information in the provided context. "
         "Return only the shortest correct answer, preferably a word or phrase. "
@@ -25,7 +31,7 @@ def agent(question: str, context:str) -> dict:
     start_time = time.perf_counter()
 
     response = client.chat.completions.create(
-        model=os.getenv("GEMINI_MODEL"),
+        model=model,
         messages=messages,
     )
 
