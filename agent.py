@@ -1,57 +1,42 @@
-from dotenv import load_dotenv
 from openai import OpenAI
-import os
 import time
 
-load_dotenv()
+from config import get_api_key, GENERATION_SETTINGS
 
-def agent(question: str, context:str, prompt:str, model:str) -> dict:
-    prompt_a = (
-        "You are a question-answering assistant. "
-        "Answer the question using only the information in the provided context. "
-        "Explain your answer in a complete sentence. "
-    )
-
-    prompt_b = (
-        "You are a question-answering assistant. "
-        "Answer the question using only the information in the provided context. "
-        "Return only the shortest correct answer, preferably a word or phrase. "
-    )
+def agent(prompt:str, model_config:dict) -> dict:
     client = OpenAI(
-        api_key=os.getenv("GEMINI_API_KEY"),
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
+        api_key=get_api_key(model_config),
+        base_url=model_config["base_url"],
     )
-    messages = [
-        {"role": "system", "content": prompt},
-    ]
-
-    user_input = f"\nContext:{context}\nQuestion:{question}"
-    messages.append({"role": "user", "content": user_input})
 
     start_time = time.perf_counter()
 
     response = client.chat.completions.create(
-        model=model,
-        messages=messages,
+        model = model_config["model"],
+        messages = [
+            {"role":"user", "content":prompt}
+        ],
+        temperature = GENERATION_SETTINGS["temperature"],
+        max_tokens = GENERATION_SETTINGS["max_tokens"],
     )
 
     latency = time.perf_counter() - start_time
-    prediction = response.choices[0].message.content
-    usage = response.usage
+
+    raw_text = response.choices[0].message.content
 
     input_tokens = None
     output_tokens = None
 
-    if usage is not None:
-        input_tokens = getattr(usage,"prompt_tokens",None)
-        output_tokens = getattr(usage,"completion_tokens",None)
-    # print(f"Latency: {latency:.4f} seconds")
-    # print("Input tokens:", input_tokens if input_tokens is not None else "0.0")
-    # print("Output tokens:", output_tokens if output_tokens is not None else "0.0")
+    if response.usage is not None:
+        input_tokens = getattr(response.usage,"prompt_tokens",None)
+        output_tokens = getattr(response.usage,"completion_tokens",None)
 
-    return {
-        "prediction": prediction,
-        "latency": latency,
-        "input_tokens": input_tokens,
-        "output_tokens": output_tokens,
+    if raw_text is None or not raw_text.strip():
+        raise ValueError("Provider returned an empty response.")
+
+    return{
+        "raw_text":raw_text,
+        "latency":latency,
+        "input_tokens":input_tokens,
+        "output_tokens":output_tokens,
     }
